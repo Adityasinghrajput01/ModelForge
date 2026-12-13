@@ -65,7 +65,7 @@ pip install autoforge-engine
 Install a specific version:
 
 ```bash
-pip install autoforge-engine==1.0.1
+pip install autoforge-engine==1.1.0
 ```
 
 Verify the install:
@@ -251,7 +251,17 @@ Builds a leakage-safe `scikit-learn` `Pipeline` / `ColumnTransformer`:
 Preprocessing is fit independently inside each cross-validation fold to prevent data leakage.
 
 ### 🤖 Model Evaluation
-Evaluates multiple candidate models (verified against source for the current release), including — for classification tasks — Logistic Regression, Random Forest, Extra Trees, Gradient Boosting, K-Nearest Neighbors, Support Vector Classifier, and Decision Tree.
+Run `python -m pip install "autoforge-engine[boosting]>=1.1.0"` to enable
+all six optional candidates. Each installed library adds its own pair to
+automatic selection. To select models explicitly, use the IDs below.
+
+| Library | Classification | Regression |
+|---|---|---|
+| XGBoost | `xgboost_classifier` | `xgboost_regressor` |
+| LightGBM | `lightgbm_classifier` | `lightgbm_regressor` |
+| CatBoost | `catboost_classifier` | `catboost_regressor` |
+
+The base installation evaluates multiple candidate models, including — for classification tasks — Logistic Regression, Random Forest, Extra Trees, Gradient Boosting, K-Nearest Neighbors, Support Vector Classifier, and Decision Tree.
 
 ### 🔁 Cross-Validation
 Uses `StratifiedKFold` (`n_splits=5`, `shuffle=True`, `random_state=42`) for classification tasks where class counts permit. Each fold clones the pipeline fresh, fits on the training split, and evaluates on the validation split.

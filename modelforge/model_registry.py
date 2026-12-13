@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from importlib import import_module
+from importlib.util import find_spec
 from typing import Any, Type
 
 from sklearn.base import BaseEstimator
@@ -88,6 +90,51 @@ class ModelSpec:
             raise TypeError(
                 "hyperparameter_space must be a dictionary."
             )
+
+
+def _boosting_models() -> dict[str, ModelSpec]:
+    """Discover installed backends independently of each other."""
+    models = {}
+    for package, prefix, title in (
+        ("xgboost", "XGB", "XGBoost"),
+        ("lightgbm", "LGBM", "LightGBM"),
+        ("catboost", "CatBoost", "CatBoost"),
+    ):
+        if find_spec(package) is None:
+            continue
+        backend = import_module(package)
+        cat = package == "catboost"
+        defaults = (
+            dict(random_seed=42, thread_count=1, verbose=False,
+                 allow_writing_files=False, iterations=100)
+            if cat else dict(random_state=42, n_jobs=1, verbosity=0)
+        )
+        if package == "lightgbm":
+            defaults["verbosity"] = -1
+        for kind, task in (("Classifier", "classification"), ("Regressor", "regression")):
+            estimator = getattr(backend, prefix + kind)
+            if package == "xgboost" and kind == "Classifier":
+                from modelforge.xgb_classifier import LabelXGBClassifier
+
+                estimator = LabelXGBClassifier
+            elif cat and kind == "Classifier":
+                from modelforge.cat_classifier import FlatCatBoostClassifier
+
+                estimator = FlatCatBoostClassifier
+            models[f"{package}_{kind.lower()}"] = ModelSpec(
+                name=f"{title} {kind}",
+                estimator=estimator,
+                task_type=task,
+                category="boosting",
+                supports_probability=kind == "Classifier",
+                default_params=defaults.copy(),
+                hyperparameter_space={
+                    ("iterations" if cat else "n_estimators"): [100, 200],
+                    ("depth" if cat else "max_depth"): [3, 6],
+                    "learning_rate": [0.05, 0.1],
+                },
+            )
+    return models
 
 
 class ModelRegistry:
@@ -503,6 +550,7 @@ class ModelRegistry:
                     ],
                 },
             ),
+            **_boosting_models(),
         }
 
     def get(
